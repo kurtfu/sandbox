@@ -4,11 +4,14 @@
 #include "cli.hpp"
 #include "ini_parser.hpp"
 
+#include <atomic>
 #include <csignal>
+#include <cstddef>
 #include <cstdlib>
 #include <format>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -51,9 +54,7 @@ public:
 
     void run()
     {
-        m_active = true;
-
-        while (m_active)
+        while (m_active.load(std::memory_order_relaxed))
         {
             auto input = cli::input();
 
@@ -75,7 +76,7 @@ public:
 
             if (auto handler = m_commands.find(cmd); handler == m_commands.end())
             {
-                cli::println(std::format("error: invalid command '{}'", cmd));
+                cli::println("error: invalid command '{}'", cmd);
             }
             else
             {
@@ -87,7 +88,7 @@ public:
 
     void stop()
     {
-        m_active = false;
+        m_active.store(false, std::memory_order_relaxed);
     }
 
 private:
@@ -98,7 +99,7 @@ private:
 
     std::string m_name;
 
-    volatile bool m_active = false;
+    std::atomic<bool> m_active = true;
 
     std::map<std::string, void (Service::*)(std::string_view)> m_commands = {
         {"quit", &Service::quit},
