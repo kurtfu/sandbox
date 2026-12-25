@@ -4,6 +4,7 @@
         "benchmark",
         "boost-range",
         "catch2",
+        "fmt",
         "quill",
         "replxx"
     ],
@@ -15,6 +16,10 @@
         {
             "name": "catch2",
             "version": "3.7.1"
+        },
+        {
+            "name": "fmt",
+            "version": "12.2.1"
         },
         {
             "name": "quill",
