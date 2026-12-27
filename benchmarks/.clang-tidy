@@ -1,5 +1,6 @@
 ---
 Checks: '
+    -bugprone-random-generator-seed,
     -cppcoreguidelines-avoid-magic-numbers,
     -cppcoreguidelines-avoid-non-const-global-variables,
     -cppcoreguidelines-owning-memory,
