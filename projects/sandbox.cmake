@@ -11,7 +11,7 @@ setup_executable(sandbox
 
 setup_benchmark(sandbox-benchmark
     SOURCES
-        benchmarks/accumulator.cpp
+        benchmarks/counter.cpp
     INCLUDES
         src
     DEPENDENCIES
