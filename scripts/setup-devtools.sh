@@ -2,24 +2,15 @@
 set -eu
 
 #------------------------------------------------------------------------------
-# SESSION VARIABLES
-#------------------------------------------------------------------------------
-
-CURDIR=$PWD
-
-#------------------------------------------------------------------------------
 # SHELL FUNCTIONS
 #------------------------------------------------------------------------------
 
 extract() {
-    value="${1#*=}"
-
-    if [ "$value" = "$1" ] || [ -z "$value" ]; then
-        echo "error: invalid format '$1' expected ${1%%=*}=<value>" >&2
-        exit 1
+    if expr "$1" : '.*=.*' > /dev/null; then
+        echo "${1#*=}"
+    else
+        echo ""
     fi
-
-    echo $value
 }
 
 help() {
@@ -87,8 +78,8 @@ download_and_install_gcc() {
     make -j"$(nproc)"
     make install
 
-    if ! grep -q "$2/lib64" /etc/ld.so.conf; then
-        sed -i "1s;^;$2/lib64\n;" /etc/ld.so.conf
+    if [ "$(id -u)" -eq 0 ]; then
+        echo "$2/lib64" > /etc/ld.so.conf.d/00-gcc.conf
         ldconfig
     fi
 
@@ -162,6 +153,15 @@ download_and_install_llvm() {
     make -j"$(nproc)"
     make install
 
+    libdir="$2/lib/$("$2/bin/clang" -print-target-triple)"
+
+    if [ ! -e "$libdir/libc++.so.1" ]; then
+        echo "Warning: libc++ not found in $libdir" >&2
+    elif [ "$(id -u)" -eq 0 ]; then
+        echo "$libdir" > /etc/ld.so.conf.d/00-llvm.conf
+        ldconfig
+    fi
+
     cd "$CURDIR"
     rm -rf llvm-project
 }
@@ -213,7 +213,7 @@ while [ $# -gt 0 ]; do
             tools=$(extract "$1")
         ;;
         --llvm-targets*)
-            targets=$(extract "$1")
+            targets=$(extract "$1" | tr , ';')
         ;;
         --binutils-version*)
             binutils_version=$(extract "$1")
@@ -244,6 +244,33 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+case $prefix in
+    /*) ;;
+    *)
+        echo "Prefix '$prefix' must be an absolute path" >&2; exit 1
+    ;;
+esac
+
+[ -n "$(echo "$tools" | tr -d ', ')" ] || { echo "No tools given" >&2; exit 1; }
+
+for tool in $(echo "$tools" | tr , ' '); do
+    case $tool in
+        all|binutils|gcc|gdb|cmake|llvm|iwyu) ;;
+        *) echo "Unknown tool: $tool" >&2; exit 1 ;;
+    esac
+done
+
+[ -n "$targets" ] || { echo "No LLVM targets given" >&2; exit 1; }
+
+CURDIR=$(mktemp -d "$PWD/build.XXXXXX")
+
+trap 'if [ $? -eq 0 ]; then rm -rf "$CURDIR"; else echo "Build files kept in $CURDIR" >&2; fi' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+cd "$CURDIR"
 
 if echo "${tools}" | grep -q "all"; then
     tools="binutils,gcc,gdb,cmake,llvm,iwyu"
